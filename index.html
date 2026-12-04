@@ -1,11 +1,166 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="hr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TSD Library ID</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--text:#1b1b1a;--muted:#6b6a66;--accent:#1d4ed8;--accent-text:#fff;--border:#dcdad3;--err:#b42318;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121212;--card:#1c1c1c;--text:#f0efea;--muted:#a09f99;--accent:#6b93ff;--accent-text:#0b0b0b;--border:#333;--err:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121212;--card:#1c1c1c;--text:#f0efea;--muted:#a09f99;--accent:#6b93ff;--accent-text:#0b0b0b;--border:#333;--err:#ff8a80;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+main{max-width:480px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.4rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px;font-size:.95rem}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:16px}
+.barcode-box{background:#fff;border-radius:10px;padding:10px;text-align:center;overflow-x:auto}
+.barcode-box svg{max-width:100%;height:auto}
+.code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.2rem;text-align:center;margin:12px 0 2px;letter-spacing:.06em;word-break:break-all}
+.hint{color:var(--muted);font-size:.85rem;text-align:center;margin:0}
+button,.btn{display:block;width:100%;padding:13px 16px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font:inherit;font-weight:600;text-align:center;cursor:pointer;margin-top:10px}
+.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+input[type=text]{width:100%;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit}
+input[type=file]{display:none}
+#msg{min-height:1.3em;margin:10px 0 0;font-size:.9rem;color:var(--muted)}
+#msg.err{color:var(--err)}
+.hidden{display:none}
+</style>
 </head>
 <body>
-    
+<main>
+  <h1>TSD Library ID</h1>
+  <p class="sub">Slikaj svoju knjižničnu iskaznicu jednom, a barkod ti ostaje spremljen na ovom uređaju.</p>
+
+  <section id="saved" class="card hidden">
+    <div class="barcode-box"><svg id="bc"></svg></div>
+    <div class="code" id="codeText"></div>
+    <p class="hint">Pokaži ovaj barkod u školskoj knjižnici. Povećaj svjetlinu zaslona.</p>
+    <label class="btn" for="fileRe">Slikaj novu iskaznicu</label>
+    <button id="del">Obriši spremljeni barkod</button>
+  </section>
+
+  <section id="empty" class="card hidden">
+    <p style="margin-top:0">Još nema spremljene iskaznice.</p>
+    <label class="btn primary" for="fileNew">📷 Slikaj iskaznicu</label>
+    <button id="manualBtn">Upiši broj ručno</button>
+    <div id="manual" class="hidden" style="margin-top:10px">
+      <input type="text" id="manualInput" inputmode="text" placeholder="Broj s barkoda" autocomplete="off">
+      <button id="manualSave" class="primary">Spremi</button>
+    </div>
+  </section>
+
+  <input type="file" id="fileNew" accept="image/*" capture="environment">
+  <input type="file" id="fileRe" accept="image/*" capture="environment">
+  <p id="msg"></p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script>
+(function(){
+  var KEY = "tsd-library-id";
+  var FMT = {code_128:"CODE128",code_39:"CODE39",ean_13:"EAN13",ean_8:"EAN8",upc_a:"UPC",itf:"ITF",codabar:"codabar"};
+  var $ = function(id){return document.getElementById(id)};
+  var memory = null; // fallback if storage is unavailable
+
+  function load(){
+    try{ var v = localStorage.getItem(KEY); if(v) return JSON.parse(v); }catch(e){}
+    return memory;
+  }
+  function save(obj){
+    memory = obj;
+    try{ localStorage.setItem(KEY, JSON.stringify(obj)); }catch(e){}
+  }
+  function wipe(){
+    memory = null;
+    try{ localStorage.removeItem(KEY); }catch(e){}
+  }
+  function say(t, err){ var m=$("msg"); m.textContent=t||""; m.className = err?"err":""; }
+
+  function render(){
+    var data = load();
+    $("saved").classList.toggle("hidden", !data);
+    $("empty").classList.toggle("hidden", !!data);
+    if(!data) return;
+    $("codeText").textContent = data.code;
+    var svg = $("bc");
+    svg.innerHTML = "";
+    var f = FMT[(data.format||"").toLowerCase().replace(/[^a-z0-9_]/g,"")] || "CODE128";
+    var opts = {displayValue:false, width:3, height:110, margin:12};
+    try{
+      JsBarcode(svg, data.code, Object.assign({format:f}, opts));
+    }catch(e1){
+      try{ JsBarcode(svg, data.code, Object.assign({format:"CODE128"}, opts)); }
+      catch(e2){ svg.innerHTML = ""; }
+    }
+  }
+
+  async function decode(file){
+    // 1) native BarcodeDetector (Chrome/Android)
+    if("BarcodeDetector" in window){
+      try{
+        var bmp = await createImageBitmap(file);
+        var res = await new BarcodeDetector().detect(bmp);
+        if(res && res.length) return {code:res[0].rawValue, format:res[0].format};
+      }catch(e){}
+    }
+    // 2) ZXing fallback (Safari/iOS, Firefox)
+    if(window.ZXing){
+      var url = URL.createObjectURL(file);
+      try{
+        var reader = new ZXing.BrowserMultiFormatReader();
+        var r = await reader.decodeFromImageUrl(url);
+        var name = ZXing.BarcodeFormat[r.getBarcodeFormat()] || "";
+        return {code:r.getText(), format:String(name).toLowerCase()};
+      }catch(e){}
+      finally{ URL.revokeObjectURL(url); }
+    }
+    return null;
+  }
+
+  async function onFile(ev){
+    var file = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    if(!file) return;
+    say("Čitam barkod…");
+    var r = await decode(file);
+    if(r && r.code){
+      save({code:r.code, format:r.format||"", savedAt:Date.now()});
+      say("Barkod spremljen.");
+      render();
+    }else{
+      say("Barkod nije prepoznat. Slikaj bliže, bez odsjaja, ili upiši broj ručno.", true);
+      $("empty").classList.remove("hidden");
+      $("manual").classList.remove("hidden");
+    }
+  }
+
+  $("fileNew").addEventListener("change", onFile);
+  $("fileRe").addEventListener("change", onFile);
+  $("manualBtn").addEventListener("click", function(){ $("manual").classList.toggle("hidden"); });
+  $("manualSave").addEventListener("click", function(){
+    var v = $("manualInput").value.trim();
+    if(!v){ say("Upiši broj s kartice.", true); return; }
+    save({code:v, format:"code128", savedAt:Date.now()});
+    $("manualInput").value = "";
+    say("Spremljeno.");
+    render();
+  });
+  $("del").addEventListener("click", function(){
+    if($("del").dataset.sure === "1"){
+      wipe(); $("del").dataset.sure = ""; $("del").textContent = "Obriši spremljeni barkod";
+      say("Obrisano."); render();
+    }else{
+      $("del").dataset.sure = "1"; $("del").textContent = "Klikni ponovno za potvrdu";
+      setTimeout(function(){ $("del").dataset.sure = ""; $("del").textContent = "Obriši spremljeni barkod"; }, 3000);
+    }
+  });
+
+  render();
+})();
+</script>
 </body>
 </html>
