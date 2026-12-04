@@ -26,8 +26,8 @@ Ako čitanje ne uspije, broj možeš upisati ručno. Barkod možeš zamijeniti n
 - `BarcodeDetector` API (Chrome/Android), uz [ZXing](https://github.com/zxing-js/library) kao rezervu (Safari/iOS, Firefox)
 - [JsBarcode](https://github.com/lindell/JsBarcode) za prikaz barkoda
 
-### Pokretanje i objava
-Nije potrebna instalacija ni build. Otvori `tsd-library-id.html` u pregledniku ili ga objavi na GitHub Pages. Za kameru i čitanje barkoda stranica mora biti otvorena preko **HTTPS-a**.
+### Pokretanje
+library.noahusicdev.site
 
 ### Privatnost
 Podaci se ne šalju na poslužitelj. Sve ostaje u tvom pregledniku.
@@ -56,8 +56,8 @@ If reading fails, you can type the number in manually. You can also replace the 
 - `BarcodeDetector` API (Chrome/Android), with [ZXing](https://github.com/zxing-js/library) as a fallback (Safari/iOS, Firefox)
 - [JsBarcode](https://github.com/lindell/JsBarcode) for rendering the barcode
 
-### Running and deploying
-No install or build step is needed. Open `tsd-library-id.html` in a browser or host it on GitHub Pages. The camera and barcode reading require the page to be served over **HTTPS**.
+### Running
+library.noahusicdev.site
 
 ### Privacy
 No data is sent to any server. Everything stays in your browser.
